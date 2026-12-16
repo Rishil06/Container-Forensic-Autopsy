@@ -1,0 +1,83 @@
+# Container Forensic Autopsy - custom Falco rules.
+# Design: each rule only *acquires* an event. Classification/judgement happens later in the reconstruction engine.
+# The collector keeps only rules whose name starts with "FORENSIC". Run Falco with -o rule_matching=all so that default
+# Falco rules cannot pre-empt these.
+
+- macro: f_container
+  condition: (container.id != host)
+
+- macro: f_noisy_paths
+  condition: >
+    (fd.name startswith /proc/ or fd.name startswith /dev/ or fd.name startswith /sys/ or fd.name contains thread-self/)
+
+- rule: FORENSIC Process Executed
+  desc: Every process execution inside a container (execve/execveat)
+  condition: evt.type in (execve, execveat) and f_container
+  output: >
+    FORENSIC_PROC container=%container.id name=%container.name image=%container.image.repository
+    pid=%proc.pid ppid=%proc.ppid proc=%proc.name exe=%proc.exepath cmd=%proc.cmdline
+    pname=%proc.pname pcmd=%proc.pcmdline uid=%user.uid user=%user.name
+  priority: NOTICE
+  tags: [forensic, process]
+
+- rule: FORENSIC Outbound Connection
+  desc: A process inside a container connects out over IPv4/IPv6
+  condition: >
+    evt.type = connect and f_container and (fd.typechar = 4 or fd.typechar = 6)
+    and fd.sip != "127.0.0.1" and fd.sip != "0.0.0.0"
+  output: >
+    FORENSIC_NET_OUT container=%container.id name=%container.name pid=%proc.pid proc=%proc.name cmd=%proc.cmdline
+    src=%fd.cip:%fd.cport dst=%fd.sip:%fd.sport proto=%fd.l4proto
+  priority: NOTICE
+  tags: [forensic, network]
+
+- rule: FORENSIC Inbound Connection
+  desc: A process inside a container accepts a connection
+  condition: evt.type in (accept, accept4) and f_container and (fd.typechar = 4 or fd.typechar = 6)
+  output: >
+    FORENSIC_NET_IN container=%container.id name=%container.name pid=%proc.pid proc=%proc.name cmd=%proc.cmdline
+    client=%fd.cip:%fd.cport local=%fd.sip:%fd.sport proto=%fd.l4proto
+  priority: NOTICE
+  tags: [forensic, network]
+
+- rule: FORENSIC File Write
+  desc: A regular file is opened for writing (creation or modification)
+  condition: >
+    evt.type in (open, openat, openat2) and evt.is_open_write = true and f_container
+    and fd.typechar = 'f' and fd.num >= 0 and not f_noisy_paths
+  output: >
+    FORENSIC_FILE_WRITE container=%container.id name=%container.name pid=%proc.pid proc=%proc.name cmd=%proc.cmdline
+    file=%fd.name flags=%evt.arg.flags
+  priority: NOTICE
+  tags: [forensic, filesystem]
+
+- rule: FORENSIC File Delete
+  desc: A file is unlinked
+  condition: evt.type in (unlink, unlinkat) and f_container and evt.rawres >= 0
+  output: >
+    FORENSIC_FILE_DELETE container=%container.id name=%container.name pid=%proc.pid proc=%proc.name cmd=%proc.cmdline
+    file=%fs.path.name args=%evt.args
+  priority: NOTICE
+  tags: [forensic, filesystem]
+
+- rule: FORENSIC File Rename
+  desc: A file is renamed or moved
+  condition: evt.type in (rename, renameat, renameat2) and f_container and evt.rawres >= 0
+  output: >
+    FORENSIC_FILE_RENAME container=%container.id name=%container.name pid=%proc.pid proc=%proc.name cmd=%proc.cmdline
+    args=%evt.args
+  priority: NOTICE
+  tags: [forensic, filesystem]
+
+- rule: FORENSIC Sensitive File Read
+  desc: A credential-like or protected file is opened for reading
+  condition: >
+    evt.type in (open, openat, openat2) and evt.is_open_read = true and f_container and fd.typechar = 'f'
+    and (fd.name in ("/etc/shadow", "/etc/gshadow", "/etc/sudoers")
+         or fd.name startswith /srv/secrets/ or fd.name startswith /run/secrets/
+         or fd.name contains /.ssh/ or fd.name endswith /.aws/credentials)
+  output: >
+    FORENSIC_SENSITIVE_READ container=%container.id name=%container.name pid=%proc.pid proc=%proc.name cmd=%proc.cmdline
+    file=%fd.name
+  priority: WARNING
+  tags: [forensic, filesystem, sensitive]

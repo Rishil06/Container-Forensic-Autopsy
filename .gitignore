@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+node_modules/
+frontend/dist/
+runtime/*
+!runtime/.gitkeep
+evidence/*
+!evidence/.gitkeep
+.env
+
+.pytest_cache/
+*.pyc
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/

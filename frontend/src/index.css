@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body { @apply bg-ground text-ink font-sans antialiased; }
+:focus-visible { outline: 2px solid #3556B5; outline-offset: 2px; }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 0.78rem; }
+th { @apply text-left font-semibold text-muted text-[11px] uppercase tracking-wider px-3 py-2.5 border-b border-rule bg-panel sticky top-0; }
+td { @apply px-3 py-2.5 border-b border-rule/70 align-top text-sm; }
+button, a { transition: color .15s, background-color .15s, border-color .15s; }
+::selection { background: #3556B520; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -1,0 +1,17 @@
+# Forensic limitations
+- Falco observes syscalls only; file contents/hashes come from the collector and can be lost to races (recorded as gaps).
+- Events before the agent started, or while it was down, are unavailable. Start the agent first.
+- DNS query names are not captured (only port-53 connections).
+- Failed file opens (permission denied) are invisible as file events; the command line is captured.
+- Falco PIDs are host PIDs; PID reuse can mis-attribute events in long runs.
+- Hash chain and manifest detect tampering; they do not prevent it. Local mode relies on file permissions. Object Lock (AWS) gives retention-based immutability.
+- INFERRED findings (e.g. reverse-shell pattern) need analyst confirmation; payloads are not captured.
+- Agent and Falco run privileged: use a dedicated lab host.
+- SQLite is used for simplicity (portable to PostgreSQL). The dashboard API has no authentication: bind to localhost.
+- Clock skew between sources is not corrected. All times are UTC and depend on host clock accuracy; a stale RTC once skewed Falco timestamps by 1h45m (fixed with NTP). Hash verification protects integrity, not timestamp accuracy.
+- Header Created/Started times come from Docker's record and can differ from timeline event times by under a second.
+- Falco shows container name/image as `<NA>`; the agent fills them in from the Docker API.
+- The image digest shown is a local content digest unless a registry confirmed it.
+- S3 Governance mode can be bypassed by an admin with the bypass permission (tested); Compliance cannot, until retention ends.
+- Switching storage backend orphans cases created under the previous one.
+- Verified on a real Linux host and AWS account: live Falco capture, Docker events, reconstruction after container deletion, S3 + Object Lock, 20 automated tests. Not implemented: CloudTrail, VPC Flow Logs, Lambda, ECR integration.

@@ -1,0 +1,39 @@
+# Falco sensor. The lab (victim, web server, listener) is in simulations/lab/docker-compose.yml.
+# Falco needs --privileged: it loads an eBPF program and reads host syscalls. Run it only on a machine you control.
+services:
+  falco:
+    image: falcosecurity/falco:latest
+    container_name: forensic-falco
+    privileged: true
+    pid: host
+    network_mode: host
+    environment:
+      SKIP_DRIVER_LOADER: "1"
+    labels:
+      forensic.ignore: "true"
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - /proc:/host/proc:ro
+      - /etc:/host/etc:ro
+      - ./falco/rules/forensic_rules.yaml:/etc/falco/rules.d/forensic_rules.yaml:ro
+      - ./runtime/falco:/var/log/falco
+    command:
+      - /usr/bin/falco
+      - -o
+      - engine.kind=modern_ebpf
+      - -o
+      - rule_matching=all
+      - -o
+      - json_output=true
+      - -o
+      - json_include_output_property=true
+      - -o
+      - buffered_outputs=false
+      - -o
+      - stdout_output.enabled=false
+      - -o
+      - file_output.enabled=true
+      - -o
+      - file_output.keep_alive=true
+      - -o
+      - file_output.filename=/var/log/falco/events.json

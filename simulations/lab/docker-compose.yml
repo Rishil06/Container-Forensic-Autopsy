@@ -1,0 +1,26 @@
+# ISOLATED LAB. internal: true => no route to the internet or the host LAN. Synthetic data only.
+name: forensic-lab
+services:
+  webserver:
+    build: ./webserver
+    container_name: lab-webserver
+    labels: {forensic.ignore: "true"}
+    networks: [forensic_lab]
+  listener:
+    build: ./listener
+    container_name: lab-listener
+    labels: {forensic.ignore: "true"}
+    networks: [forensic_lab]
+  victim:
+    build: ./victim
+    container_name: lab-victim
+    command: ["sleep", "infinity"]
+    environment:
+      SYNTHETIC_API_KEY: "SYNTHETIC-DEMO-KEY-NOT-REAL-12345"
+      APP_ENV: "lab"
+    networks: [forensic_lab]
+    depends_on: [webserver, listener]
+networks:
+  forensic_lab:
+    internal: true
+    driver: bridge
